@@ -1,9 +1,55 @@
 package human
 
 import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
 	"net/url"
 	"strings"
 )
+
+var ErrUnsupportedContentType = errors.New("unsupported content type")
+
+// GetHumanFromHTML returns the [Human] contained in the [http.Response].
+//
+// If Content-Type is unsupported, it returns [ErrUnsupportedContentType].
+// Currently, only `text/html` is supported.
+//
+// [http.Client] is used to retrieve the `human.json` linked in the [http.Response.Body].
+func GetHumanFromHTML(ctx context.Context, client *http.Client, resp *http.Response) (*Human, error) {
+	if !strings.Contains(resp.Header.Get("Content-Type"), "text/html") {
+		return nil, ErrUnsupportedContentType
+	}
+	b, err := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	url, err := GetURLFromHTML(b, resp.Request.URL)
+	if err != nil {
+		return nil, err
+	}
+	if url == nil {
+		return nil, nil
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err = client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	b, err = io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if err != nil {
+		return nil, err
+	}
+	var h Human
+	return &h, json.Unmarshal(b, &h)
+}
 
 // GetURLFromHTML returns the [url.URL] extracted from the raw HTML.
 // Base is the URL containing the HTML.
@@ -11,12 +57,12 @@ import (
 // Returns nil if nothing is found.
 func GetURLFromHTML(b []byte, base *url.URL) (*url.URL, error) {
 	content := string(b)
+	runed := []rune(content)
 	i := strings.Index(content, `<link `)
-	for i >= 0 {
-		if i+6 >= len(content) {
-			return nil, nil
-		}
-		args := parseArgs(string([]rune(content)[i+6:]))
+	for i >= 0 && i+6 < len(runed) {
+		content = string(runed[i+6:])
+		runed = []rune(content)
+		args := parseArgs(content)
 		if args["rel"] == "human-json" {
 			href, ok := args["href"]
 			if ok {
@@ -37,7 +83,7 @@ func GetURLFromHTML(b []byte, base *url.URL) (*url.URL, error) {
 				return u, nil
 			}
 		}
-		i = strings.IndexAny(content[i:], `<link `)
+		i = strings.Index(content, `<link `)
 	}
 	return nil, nil
 }

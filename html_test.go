@@ -1,9 +1,34 @@
 package human
 
 import (
+	"context"
+	"encoding/json"
+	"net/http"
 	"net/url"
 	"testing"
 )
+
+func TestGetHumanFromHTML(t *testing.T) {
+	client := http.DefaultClient
+	// using human.json author's website
+	resp, err := client.Get(`https://robida.net/`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("html fetched")
+	h, err := GetHumanFromHTML(context.Background(), client, resp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h == nil {
+		t.Fatal("human.json is nil")
+	}
+	b, err := json.Marshal(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Logf("%s", b)
+}
 
 func TestGetURLFromHTML(t *testing.T) {
 	base, _ := url.Parse(`https://example.org/foo/`)

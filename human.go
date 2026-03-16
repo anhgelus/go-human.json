@@ -110,7 +110,7 @@ func (v *Vouch) MarshalJSON() ([]byte, error) {
 
 // Human represents the human.json file.
 type Human struct {
-	Version string   `json:"string"`
+	Version string   `json:"version"`
 	URL     *URL     `json:"url"`
 	Vouches []*Vouch `json:"vouches"`
 }
