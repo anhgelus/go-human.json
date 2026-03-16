@@ -9,6 +9,9 @@ import (
 )
 
 func TestGetHumanFromHTML(t *testing.T) {
+	if testing.Short() {
+		t.SkipNow()
+	}
 	client := http.DefaultClient
 	// using human.json author's website
 	resp, err := client.Get(`https://robida.net/`)
@@ -75,6 +78,27 @@ func TestGetURLFromHTML(t *testing.T) {
 	}
 
 	u, err = GetURLFromHTML([]byte(`<link rel="human-json" href="../human.json">`), base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u == nil {
+		t.Fatal("not found")
+	}
+	if u.Path != "/human.json" {
+		t.Errorf("invalid path: %s", u.Path)
+	}
+	if u.Host != "example.org" {
+		t.Errorf("invalid host: %s", u.Host)
+	}
+
+	realSample := `<link rel="stylesheet" href="/static/css/pico.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/leaflet.min.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="manifest" href="/static/manifest.json">
+    <link rel="human-json" href="/human.json">
+    <link rel="webmention" href="/webmention">`
+	u, err = GetURLFromHTML([]byte(realSample), base)
 	if err != nil {
 		t.Fatal(err)
 	}
